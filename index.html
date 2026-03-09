@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LinkSnap — URL Shortener & Analytics</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700&display=swap");
+
+      :root {
+        --bg-color: #0d1117;
+        --card-bg: rgba(22, 27, 34, 0.7);
+        --card-border: rgba(48, 54, 61, 0.8);
+        --text-main: #c9d1d9;
+        --text-muted: #8b949e;
+        --accent-color: #58a6ff;
+        --accent-glow: rgba(88, 166, 255, 0.3);
+        --accent-hover: #3182ce;
+        --error-color: #f85149;
+        --success-color: #2ea043;
+        --success-glow: rgba(46, 160, 67, 0.2);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background-image:
+          radial-gradient(
+            circle at 15% 50%,
+            rgba(88, 166, 255, 0.08),
+            transparent 25%
+          ),
+          radial-gradient(
+            circle at 85% 30%,
+            rgba(138, 43, 226, 0.08),
+            transparent 25%
+          );
+        background-attachment: fixed;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1000px;
+        padding: 3rem 1.5rem;
+        flex: 1;
+      }
+
+      /* Views */
+      .view {
+        display: none;
+        animation: fadeIn 0.4s ease-out forwards;
+      }
+      .view.active {
+        display: block;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* Typography */
+      h1 {
+        font-family: "Outfit", sans-serif;
+        font-size: 3rem;
+        text-align: center;
+        margin-bottom: 0.5rem;
+        background: linear-gradient(to right, #58a6ff, #a371f7);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      p.subtitle {
+        text-align: center;
+        color: var(--text-muted);
+        margin-bottom: 3rem;
+        font-size: 1.1rem;
+      }
+
+      /* Form Card */
+      .card {
+        background: var(--card-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 2.5rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        margin-bottom: 3rem;
+      }
+
+      .url-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .input-group {
+        display: flex;
+        gap: 1rem;
+        position: relative;
+      }
+
+      @media (max-width: 600px) {
+        .input-group {
+          flex-direction: column;
+        }
+      }
+
+      input[type="url"],
+      input[type="text"] {
+        flex: 1;
+        background: rgba(13, 17, 23, 0.8);
+        border: 1px solid var(--card-border);
+        color: white;
+        padding: 1rem 1.2rem;
+        font-size: 1rem;
+        border-radius: 8px;
+        outline: none;
+        transition: all 0.2s ease;
+        font-family: inherit;
+      }
+
+      input[type="url"]:focus {
+        border-color: var(--accent-color);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+      }
+
+      button {
+        background: var(--accent-color);
+        color: #000;
+        border: none;
+        padding: 1rem 2rem;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-family: "Inter", sans-serif;
+      }
+
+      button:hover {
+        background: var(--accent-hover);
+        transform: translateY(-2px);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      .error-msg {
+        color: var(--error-color);
+        font-size: 0.9rem;
+        display: none;
+        margin-top: -0.5rem;
+      }
+
+      /* Success Box */
+      .success-box {
+        display: none;
+        background: rgba(46, 160, 67, 0.1);
+        border: 1px solid var(--success-color);
+        box-shadow: 0 0 15px var(--success-glow);
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-top: 1.5rem;
+        animation: fadeIn 0.3s ease-out;
+      }
+
+      .success-box.show {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .short-url-display {
+        font-family: "Outfit", monospace;
+        font-size: 1.2rem;
+        color: var(--success-color);
+        word-break: break-all;
+      }
+
+      .copy-btn {
+        background: transparent;
+        border: 1px solid var(--success-color);
+        color: var(--success-color);
+        padding: 0.5rem 1rem;
+      }
+
+      .copy-btn:hover {
+        background: var(--success-color);
+        color: #000;
+      }
+
+      /* Dashboard Table */
+      .table-container {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+
+      th,
+      td {
+        padding: 1.2rem 1.5rem;
+        border-bottom: 1px solid var(--card-border);
+      }
+
+      th {
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        letter-spacing: 0.5px;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      tr:hover td {
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .col-original {
+        max-width: 250px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text-main);
+      }
+
+      .col-short a {
+        color: var(--accent-color);
+        text-decoration: none;
+        font-weight: 500;
+      }
+
+      .col-short a:hover {
+        text-decoration: underline;
+      }
+
+      .col-clicks {
+        font-weight: 700;
+        color: #fff;
+      }
+
+      .col-date {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+
+      .btn-sm {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.8rem;
+        background: rgba(139, 148, 158, 0.1);
+        border: 1px solid var(--text-muted);
+        color: var(--text-main);
+      }
+
+      .btn-sm:hover {
+        background: var(--text-main);
+        color: #000;
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 3rem;
+        color: var(--text-muted);
+        font-style: italic;
+      }
+
+      /* Redirect View */
+      .redirect-box {
+        text-align: center;
+        margin-top: 15vh;
+      }
+      .spinner {
+        margin: 2rem auto;
+        width: 50px;
+        height: 50px;
+        border: 3px solid rgba(88, 166, 255, 0.2);
+        border-top-color: var(--accent-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .fallback-link {
+        color: var(--accent-color);
+        margin-top: 1rem;
+        display: inline-block;
+      }
+
+      /* Not Found View */
+      .not-found-box {
+        text-align: center;
+        margin-top: 15vh;
+      }
+      .not-found-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- VIEW A: Main Dashboard -->
+      <div id="view-dashboard" class="view active">
+        <h1>LinkSnap</h1>
+        <p class="subtitle">Premium URL Shortener & Analytics</p>
+
+        <div class="card">
+          <form class="url-form" id="shorten-form">
+            <div class="input-group">
+              <input
+                type="url"
+                id="url-input"
+                placeholder="Enter a long URL (https://...)"
+                autocomplete="off"
+              />
+              <button type="submit">Shorten</button>
+            </div>
+            <div class="error-msg" id="error-msg">
+              Please enter a valid URL.
+            </div>
+          </form>
+
+          <div class="success-box" id="success-box">
+            <div class="short-url-display" id="short-url-display"></div>
+            <button class="copy-btn" id="copy-new-btn">Copy</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Original URL</th>
+                <th>Short Link</th>
+                <th>Clicks</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="links-tbody">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW B: Redirect View -->
+      <div id="view-redirect" class="view">
+        <div class="redirect-box">
+          <h2 id="redirect-msg">Redirecting you...</h2>
+          <div class="spinner"></div>
+          <a href="#" id="redirect-fallback" class="fallback-link"
+            >If not redirected automatically, click here.</a
+          >
+        </div>
+      </div>
+
+      <!-- VIEW C: Not Found View -->
+      <div id="view-notfound" class="view">
+        <div class="not-found-box">
+          <div class="not-found-icon">🔗❓</div>
+          <h2>Oops! Short link not found.</h2>
+          <p style="color: var(--text-muted); margin: 1rem 0 2rem">
+            The link you clicked might be broken or doesn't exist.
+          </p>
+          <button
+            onclick="
+              window.location.hash = '';
+              window.location.reload();
+            "
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Constants
+      const STORAGE_KEY = "linkAnalyticsData";
+      const VIEWS = {
+        DASHBOARD: "view-dashboard",
+        REDIRECT: "view-redirect",
+        NOTFOUND: "view-notfound",
+      };
+
+      // DOM Elements
+      const form = document.getElementById("shorten-form");
+      const urlInput = document.getElementById("url-input");
+      const errorMsg = document.getElementById("error-msg");
+      const successBox = document.getElementById("success-box");
+      const shortUrlDisplay = document.getElementById("short-url-display");
+      const copyNewBtn = document.getElementById("copy-new-btn");
+      const linksTbody = document.getElementById("links-tbody");
+
+      // Data Management
+      function getLinks() {
+        try {
+          const data = localStorage.getItem(STORAGE_KEY);
+          return data ? JSON.parse(data) : [];
+        } catch (e) {
+          console.warn("localStorage is unavailable or corrupted", e);
+          return [];
+        }
+      }
+
+      function saveLinks(links) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(links));
+        } catch (e) {
+          console.error("Failed to save to localStorage", e);
+        }
+      }
+
+      function generateShortCode() {
+        const chars =
+          "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        let code = "";
+        for (let i = 0; i < 6; i++) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return code;
+      }
+
+      function ensureUniqueShortCode(existingLinks) {
+        let code;
+        let isUnique = false;
+        while (!isUnique) {
+          code = generateShortCode();
+          isUnique = !existingLinks.some((link) => link.shortCode === code);
+        }
+        return code;
+      }
+
+      function getFullShortUrl(shortCode) {
+        return (
+          window.location.origin + window.location.pathname + "#/" + shortCode
+        );
+      }
+
+      // View Management
+      function switchView(viewId) {
+        Object.values(VIEWS).forEach((id) => {
+          document.getElementById(id).classList.remove("active");
+          document.getElementById(id).classList.add("hidden");
+        });
+        const activeView = document.getElementById(viewId);
+        activeView.classList.remove("hidden");
+        activeView.classList.add("active");
+      }
+
+      // Main Router
+      function processRoute() {
+        const hash = window.location.hash;
+
+        if (hash.startsWith("#/")) {
+          const shortCode = hash.substring(2);
+          if (!shortCode) {
+            switchView(VIEWS.DASHBOARD);
+            renderDashboard();
+            return;
+          }
+
+          const links = getLinks();
+          const linkIndex = links.findIndex((l) => l.shortCode === shortCode);
+
+          if (linkIndex !== -1) {
+            // View B: Redirect
+            switchView(VIEWS.REDIRECT);
+            const originalUrl = links[linkIndex].originalUrl;
+
+            document.getElementById("redirect-msg").textContent =
+              `Redirecting you to ${originalUrl.length > 40 ? originalUrl.substring(0, 40) + "..." : originalUrl}`;
+            document.getElementById("redirect-fallback").href = originalUrl;
+
+            // Increment Click Tracking synchronously
+            links[linkIndex].clickCount += 1;
+            saveLinks(links);
+
+            // Brief delay for UX, then redirect
+            setTimeout(() => {
+              window.location.href = originalUrl;
+            }, 300);
+          } else {
+            // View C: Not Found
+            switchView(VIEWS.NOTFOUND);
+          }
+        } else {
+          // View A: Dashboard
+          switchView(VIEWS.DASHBOARD);
+          renderDashboard();
+        }
+      }
+
+      // Form Handling
+      urlInput.addEventListener("focus", () => {
+        errorMsg.style.display = "none";
+      });
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const rawUrl = urlInput.value.trim();
+
+        // Clear previous states
+        errorMsg.style.display = "none";
+        successBox.classList.remove("show");
+
+        // Validation 1: Empty
+        if (!rawUrl) {
+          showError("Please enter a URL.");
+          return;
+        }
+
+        // Validation 2: Missing protocol
+        if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
+          showError("URL must start with http:// or https://");
+          return;
+        }
+
+        // Validation 3: URL Parse
+        let validUrl;
+        try {
+          validUrl = new URL(rawUrl);
+        } catch (err) {
+          showError("Invalid URL format.");
+          return;
+        }
+
+        // Create Entry
+        const links = getLinks();
+        const newShortCode = ensureUniqueShortCode(links);
+
+        const newLink = {
+          shortCode: newShortCode,
+          originalUrl: validUrl.href,
+          createdAt: new Date().toISOString(),
+          clickCount: 0,
+        };
+
+        // Save Data
+        links.unshift(newLink); // Add to the top
+        saveLinks(links);
+
+        // Render UI Updates
+        urlInput.value = "";
+
+        const fullShortUrl = getFullShortUrl(newShortCode);
+        shortUrlDisplay.textContent = fullShortUrl;
+        successBox.classList.add("show");
+
+        // Setup copy handler for new link
+        copyNewBtn.onclick = () => handleCopy(fullShortUrl, copyNewBtn);
+
+        renderDashboard();
+      });
+
+      function showError(msg) {
+        errorMsg.textContent = msg;
+        errorMsg.style.display = "block";
+      }
+
+      function handleCopy(text, btnElement) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => {
+            const originalText = btnElement.textContent;
+            btnElement.textContent = "Copied!";
+            btnElement.style.background = "var(--success-color)";
+            btnElement.style.color = "#000";
+            setTimeout(() => {
+              btnElement.textContent = originalText;
+              btnElement.style.background = "transparent";
+              btnElement.style.color = "var(--success-color)";
+            }, 2000);
+          })
+          .catch((err) => {
+            console.error("Copy failed", err);
+            alert("Failed to copy to clipboard");
+          });
+      }
+
+      function renderDashboard() {
+        const links = getLinks();
+
+        if (links.length === 0) {
+          linksTbody.innerHTML =
+            '<tr><td colspan="5" class="empty-state">No short links created yet. Start by pasting a URL above!</td></tr>';
+          return;
+        }
+
+        // Sort newest first (though we already unshift)
+        links.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+        linksTbody.innerHTML = "";
+
+        links.forEach((link) => {
+          const tr = document.createElement("tr");
+
+          const fullShortUrl = getFullShortUrl(link.shortCode);
+          const displayOriginalUrl =
+            link.originalUrl.length > 50
+              ? link.originalUrl.substring(0, 47) + "..."
+              : link.originalUrl;
+
+          const dateObj = new Date(link.createdAt);
+          const dateStr = dateObj.toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          });
+
+          tr.innerHTML = `
+          <td class="col-original" title="${link.originalUrl}">${displayOriginalUrl}</td>
+          <td class="col-short"><a href="${fullShortUrl}" target="_blank">${fullShortUrl}</a></td>
+          <td class="col-clicks">${link.clickCount}</td>
+          <td class="col-date">${dateStr}</td>
+          <td><button class="btn-sm" data-copy-url="${fullShortUrl}">Copy</button></td>
+        `;
+
+          linksTbody.appendChild(tr);
+        });
+
+        // Attach copy listeners to dynamic buttons
+        document.querySelectorAll(".btn-sm").forEach((btn) => {
+          btn.addEventListener("click", function () {
+            const url = this.getAttribute("data-copy-url");
+            if (url) {
+              handleCopy(url, this);
+            }
+          });
+        });
+      }
+
+      // Initialization
+      window.addEventListener("hashchange", processRoute);
+      document.addEventListener("DOMContentLoaded", processRoute);
+    </script>
+  </body>
+</html>
